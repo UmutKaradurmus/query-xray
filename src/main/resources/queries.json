@@ -1,0 +1,110 @@
+[
+  {
+    "id": "customer-orders",
+    "title": { "en": "A customer's latest orders", "tr": "Bir müşterinin son siparişleri" },
+    "lesson": {
+      "en": "A foreign key does not create an index. Put the equality column first, then the column you order by. The second column pays off for a customer with many orders; this one has 14.",
+      "tr": "Yabancı anahtar kendiliğinden indeks oluşturmaz. Önce eşitlikle süzülen sütun, sonra sıralanan sütun gelir. İkinci sütun çok siparişli müşteride işe yarar; bunun 14 siparişi var."
+    },
+    "sql": "SELECT id, status, total, created_at\nFROM orders\nWHERE customer_id = 4211\nORDER BY created_at DESC\nLIMIT 20"
+  },
+  {
+    "id": "order-lines",
+    "title": { "en": "Order totals for one customer", "tr": "Bir müşterinin sipariş tutarları" },
+    "lesson": {
+      "en": "A join can need an index on both sides before either of them pays off.",
+      "tr": "Bir birleştirme, iki tarafta da indeks olmadan hiçbirinden tam fayda görmeyebilir."
+    },
+    "sql": "SELECT o.id, o.created_at, sum(i.quantity * i.unit_price) AS amount\nFROM orders o\nJOIN order_item i ON i.order_id = o.id\nWHERE o.customer_id = 4211\nGROUP BY o.id\nORDER BY o.created_at DESC"
+  },
+  {
+    "id": "login",
+    "title": { "en": "Case-insensitive sign-in", "tr": "Büyük-küçük harf duyarsız giriş" },
+    "lesson": {
+      "en": "There is an index on email, but lower(email) is a different value. Index the expression the query uses.",
+      "tr": "email sütununda indeks var ama lower(email) başka bir değer. Sorgunun kullandığı ifade indekslenmeli."
+    },
+    "sql": "SELECT id, full_name\nFROM customer\nWHERE lower(email) = lower('Nil.Kaya184467@example.com')"
+  },
+  {
+    "id": "pending-queue",
+    "title": { "en": "The largest pending orders", "tr": "Bekleyen en büyük siparişler" },
+    "lesson": {
+      "en": "0.3 % of orders are pending. A partial index holds only those and stays tiny.",
+      "tr": "Siparişlerin yalnızca % 0,3'ü beklemede. Kısmi indeks sadece onları tutar ve küçücük kalır."
+    },
+    "sql": "SELECT id, customer_id, total\nFROM orders\nWHERE status = 'pending'\nORDER BY total DESC\nLIMIT 20"
+  },
+  {
+    "id": "ratings-per-book",
+    "title": { "en": "An author's books with ratings", "tr": "Bir yazarın kitapları ve puanları" },
+    "lesson": {
+      "en": "A correlated subquery runs once per row. Without an index, every run reads the whole review table.",
+      "tr": "İlişkili alt sorgu her satır için yeniden çalışır. İndeks yoksa her seferinde yorum tablosunun tamamı okunur."
+    },
+    "sql": "SELECT b.title,\n       (SELECT round(avg(r.rating), 2) FROM review r WHERE r.book_id = b.id) AS rating\nFROM book b\nWHERE b.author_id = 31575"
+  },
+  {
+    "id": "one-day-cast",
+    "title": { "en": "One day's revenue", "tr": "Bir günün cirosu" },
+    "lesson": {
+      "en": "Casting a timestamp to a date hides the index on it, and the cast cannot be indexed: it depends on the time zone. Rewrite it as a range.",
+      "tr": "Zaman damgasını tarihe çevirmek üzerindeki indeksi devre dışı bırakır; bu dönüşüm saat dilimine bağlı olduğu için indekslenemez de. Aralık olarak yaz."
+    },
+    "sql": "SELECT count(*), sum(total)\nFROM orders\nWHERE created_at::date = date '2026-03-14'"
+  },
+  {
+    "id": "deep-offset",
+    "title": { "en": "Page 10 000 of the reviews", "tr": "Yorumların 10 000. sayfası" },
+    "lesson": {
+      "en": "OFFSET produces the skipped rows and throws them away. An index makes that cheaper; keyset paging removes it.",
+      "tr": "OFFSET atlanan satırları da üretip atar. İndeks bunu ucuzlatır; anahtara göre sayfalama ise tamamen ortadan kaldırır."
+    },
+    "sql": "SELECT id, book_id, rating, created_at\nFROM review\nORDER BY created_at DESC\nLIMIT 20 OFFSET 200000"
+  },
+  {
+    "id": "one-week",
+    "title": { "en": "One week of ratings", "tr": "Bir haftalık puanlar" },
+    "lesson": {
+      "en": "Rows arrive in time order, so a BRIN index of a few kilobytes competes with a B-tree of megabytes.",
+      "tr": "Satırlar zaman sırasıyla eklendiği için birkaç kilobaytlık bir BRIN indeksi, megabaytlarca B-tree ile yarışabilir."
+    },
+    "sql": "SELECT rating, count(*)\nFROM review\nWHERE created_at >= timestamptz '2025-03-01'\n  AND created_at <  timestamptz '2025-03-08'\nGROUP BY rating\nORDER BY rating"
+  },
+  {
+    "id": "correlated-columns",
+    "title": { "en": "Customers in Uppsala", "tr": "Uppsala'daki müşteriler" },
+    "lesson": {
+      "en": "The planner treats city and country as independent and expects far too few rows. Extended statistics fix the estimate; an index does not.",
+      "tr": "Planlayıcı şehir ile ülkeyi bağımsız sanır ve çok az satır bekler. Tahmini genişletilmiş istatistik düzeltir, indeks değil."
+    },
+    "sql": "SELECT c.full_name, count(o.id) AS orders\nFROM customer c\nJOIN orders o ON o.customer_id = c.id\nWHERE c.city = 'Uppsala'\n  AND c.country = 'SE'\nGROUP BY c.id\nORDER BY orders DESC\nLIMIT 10"
+  },
+  {
+    "id": "cte-fence",
+    "title": { "en": "A CTE that reads too much", "tr": "Gereğinden çok okuyan bir CTE" },
+    "lesson": {
+      "en": "MATERIALIZED stops the outer condition from reaching inside: every recent order is produced, then almost all are dropped.",
+      "tr": "MATERIALIZED, dıştaki koşulun içeri girmesini engeller: son siparişlerin tamamı üretilir, sonra neredeyse hepsi atılır."
+    },
+    "sql": "WITH recent AS MATERIALIZED (\n  SELECT * FROM orders WHERE created_at >= timestamptz '2026-06-01'\n)\nSELECT id, total, created_at\nFROM recent\nWHERE customer_id = 4211"
+  },
+  {
+    "id": "title-search",
+    "title": { "en": "Search books by title prefix", "tr": "Kitap adının başıyla arama" },
+    "lesson": {
+      "en": "LIKE 'abc%' can use a B-tree only with the pattern operator class, unless the collation is C.",
+      "tr": "LIKE 'abc%' koşulu, sıralama kuralı C değilse B-tree'yi yalnızca desen operatör sınıfıyla kullanabilir."
+    },
+    "sql": "SELECT id, title, price\nFROM book\nWHERE title LIKE 'The Glass Atlas 12%'"
+  },
+  {
+    "id": "sort-everything",
+    "title": { "en": "Every order by size", "tr": "Tüm siparişler, tutara göre" },
+    "lesson": {
+      "en": "When a query returns the whole table, an index can only do so much. The sort spills to disk; the real fix is to ask for less.",
+      "tr": "Sorgu tablonun tamamını döndürüyorsa indeksin katkısı sınırlı kalır. Sıralama diske taşar; asıl çözüm daha azını istemektir."
+    },
+    "sql": "SELECT customer_id, total, created_at\nFROM orders\nORDER BY total DESC"
+  }
+]

@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: query-xray
+  datasource:
+    url: jdbc:postgresql://localhost:5401/xray
+    username: xray_reader
+    password: xray_reader
+    hikari:
+      maximum-pool-size: 2
+  flyway:
+    user: xray_owner
+    password: xray_owner
+    default-schema: xray
+    schemas: xray
+    placeholders:
+      scale: "1.0"
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8401
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: logstash

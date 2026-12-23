@@ -1,0 +1,47 @@
+name: query-xray
+
+services:
+  db:
+    build: ./db
+    image: query-xray-db:18
+    environment:
+      POSTGRES_PASSWORD: local-superuser-only
+      POSTGRES_DB: xray
+    # jit off and fixed memory settings keep measurements comparable; a small work_mem lets spills show.
+    command: >-
+      postgres -c shared_buffers=512MB -c effective_cache_size=1536MB -c work_mem=4MB -c random_page_cost=1.1
+      -c jit=off -c max_parallel_workers_per_gather=2 -c temp_file_limit=2GB -c max_wal_size=2GB
+    shm_size: 512mb
+    ports:
+      - "127.0.0.1:5401:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "xray"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 2g
+
+  app:
+    build: .
+    image: query-xray-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/xray
+      SERVER_PORT: "8401"
+    ports:
+      - "127.0.0.1:8401:8401"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The first start seeds about five million rows before the application is ready.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8401 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 180s
+    mem_limit: 768m
+
+volumes:
+  db-data:
